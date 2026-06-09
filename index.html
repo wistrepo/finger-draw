@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✨ FingerCanvas — WIST Design Fair</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=DM+Sans:wght@400;600;800&display=swap');
+
+:root {
+  --bg:#07080f; --surface:rgba(255,255,255,0.055); --border:rgba(255,255,255,0.10);
+  --accent:#ff6bff; --teal:#6bffd4; --gold:#ffd76b; --blue:#5b8cff;
+  --toolbar-h:72px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);font-family:'DM Sans',sans-serif;color:#fff;overflow:hidden;height:100vh;width:100vw;user-select:none;}
+
+/* ── CANVAS ── */
+#drawCanvas{position:fixed;inset:0;width:100%;height:100%;cursor:none;z-index:1;}
+
+/* ── ATTRACT OVERLAY ── */
+#attractOverlay{
+  position:fixed;inset:0;z-index:500;
+  background:rgba(7,8,15,0.82);backdrop-filter:blur(6px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  transition:opacity .5s;pointer-events:none;opacity:0;
+}
+#attractOverlay.show{opacity:1;pointer-events:auto;}
+#attractOverlay h2{font-family:'Fredoka One',cursive;font-size:clamp(2rem,5vw,4rem);
+  background:linear-gradient(135deg,var(--accent),var(--teal),var(--gold));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;text-align:center;}
+#attractOverlay p{font-size:1.1rem;opacity:.7;text-align:center;}
+.attract-arrow{font-size:3rem;animation:bounce .8s infinite alternate;}
+@keyframes bounce{from{transform:translateY(0)}to{transform:translateY(-14px)}}
+#attractCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* ── HEADER ── */
+header{position:fixed;top:0;left:0;right:0;z-index:200;padding:10px 18px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(to bottom,rgba(7,8,15,.96) 60%,transparent);pointer-events:none;}
+header>*{pointer-events:auto;}
+.logo{font-family:'Fredoka One',cursive;font-size:1.45rem;
+  background:linear-gradient(120deg,var(--accent),var(--teal));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.status-pill{display:flex;align-items:center;gap:7px;background:var(--surface);
+  border:1px solid var(--border);border-radius:99px;padding:5px 14px;
+  font-size:.78rem;font-weight:600;backdrop-filter:blur(10px);}
+.dot{width:8px;height:8px;border-radius:50%;background:#444;flex-shrink:0;transition:background .3s;}
+.dot.active{background:var(--teal);box-shadow:0 0 8px var(--teal);}
+.dot.seek{background:var(--gold);box-shadow:0 0 8px var(--gold);animation:blink 1s infinite;}
+.dot.error{background:#ff4d4d;box-shadow:0 0 8px #ff4d4d;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* ── HUD RIGHT ── */
+.hud-right{position:fixed;top:52px;right:16px;z-index:200;
+  display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
+.score-num{font-family:'Fredoka One',cursive;font-size:2.1rem;line-height:1;
+  background:linear-gradient(135deg,var(--gold),var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.score-lbl{font-size:.6rem;text-transform:uppercase;letter-spacing:2px;opacity:.4;}
+.mode-badge{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;
+  padding:3px 10px;border-radius:99px;border:1px solid var(--border);
+  background:var(--surface);backdrop-filter:blur(8px);}
+
+/* ── HAND COLOR INDICATOR ── */
+#handColors{display:none;align-items:center;gap:6px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:99px;padding:4px 10px;backdrop-filter:blur(10px);}
+#handColors.show{display:flex;}
+.hc-slot{display:flex;align-items:center;gap:4px;font-size:.6rem;
+  font-weight:700;text-transform:uppercase;letter-spacing:1px;opacity:.75;}
+.hc-dot{width:11px;height:11px;border-radius:50%;border:2px solid rgba(255,255,255,.25);
+  transition:background .2s,box-shadow .2s;flex-shrink:0;}
+.hc-div{width:1px;height:14px;background:var(--border);}
+
+/* ── TOOLBAR ── */
+#toolbar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:200;
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;
+  background:rgba(7,8,15,.88);border:1px solid var(--border);border-radius:22px;
+  padding:8px 14px;backdrop-filter:blur(20px);box-shadow:0 8px 40px rgba(0,0,0,.6);max-width:98vw;}
+.sep{width:1px;height:28px;background:var(--border);margin:0 2px;flex-shrink:0;}
+.tbtn{width:34px;height:34px;border-radius:9px;border:2px solid transparent;
+  background:rgba(255,255,255,.06);color:#fff;font-size:1rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;}
+.tbtn:hover{background:rgba(255,255,255,.14);transform:scale(1.1);}
+.tbtn.on{background:rgba(255,107,255,.18);border-color:var(--accent);box-shadow:0 0 10px rgba(255,107,255,.3);}
+.tbtn.teal{background:rgba(107,255,212,.15);border-color:var(--teal);}
+.tbtn.gold{background:rgba(255,215,107,.15);border-color:var(--gold);}
+.cswatch{width:22px;height:22px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:all .15s;flex-shrink:0;}
+.cswatch:hover{transform:scale(1.2);}
+.cswatch.on{border-color:#fff!important;transform:scale(1.18);box-shadow:0 0 8px rgba(255,255,255,.4);}
+.sz-slider{-webkit-appearance:none;width:68px;height:3px;border-radius:2px;background:rgba(255,255,255,.2);outline:none;}
+.sz-slider::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 0 7px var(--accent);}
+
+/* ── SAVE SESSION BUTTON (prominent) ── */
+#btnSaveWork{
+  padding:6px 14px;border-radius:99px;border:2px solid var(--teal);
+  background:rgba(107,255,212,.15);color:#fff;font-size:.8rem;font-weight:700;
+  cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;
+  transition:all .2s;backdrop-filter:blur(8px);
+}
+#btnSaveWork:hover{background:rgba(107,255,212,.3);transform:scale(1.04);}
+
+/* ── SHAPE TRAY ── */
+#shapeTray{position:fixed;bottom:var(--toolbar-h,72px);left:50%;transform:translateX(-50%);
+  z-index:199;display:none;gap:6px;align-items:center;
+  background:rgba(7,8,15,.96);border:1px solid rgba(107,255,212,.25);
+  border-radius:16px;padding:10px 16px;backdrop-filter:blur(20px);
+  box-shadow:0 -4px 20px rgba(0,0,0,.6);white-space:nowrap;}
+#shapeTray.open{display:flex;}
+.shape-btn{width:36px;height:36px;border-radius:9px;border:2px solid transparent;
+  background:rgba(255,255,255,.07);color:#fff;font-size:1.1rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.shape-btn:hover{background:rgba(255,255,255,.18);transform:scale(1.1);}
+.shape-btn.on{border-color:var(--teal);background:rgba(107,255,212,.15);}
+
+/* ── SIGNATURE MODAL ── */
+#sigModal{
+  position:fixed;inset:0;z-index:800;
+  background:rgba(7,8,15,.85);backdrop-filter:blur(12px);
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+}
+#sigModal.open{display:flex;}
+.sig-box{background:rgba(255,255,255,.04);border:1px solid var(--border);
+  border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:14px;
+  align-items:center;max-width:480px;width:90%;}
+.sig-box h2{font-family:'Fredoka One',cursive;font-size:1.6rem;
+  background:linear-gradient(135deg,var(--accent),var(--teal));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.sig-box p{font-size:.82rem;opacity:.6;text-align:center;line-height:1.5;}
+#sigCanvas{
+  border-radius:12px;border:2px dashed rgba(255,255,255,.2);
+  background:rgba(255,255,255,.03);touch-action:none;cursor:crosshair;
+  width:100%;height:160px;
+}
+.sig-btns{display:flex;gap:10px;}
+.sig-btn{padding:9px 22px;border-radius:99px;border:none;font-family:'DM Sans',sans-serif;
+  font-size:.85rem;font-weight:700;cursor:pointer;transition:all .2s;}
+.sig-btn.primary{background:linear-gradient(135deg,var(--accent),#a855f7);color:#fff;
+  box-shadow:0 6px 20px rgba(255,107,255,.35);}
+.sig-btn.primary:hover{transform:scale(1.05);}
+.sig-btn.secondary{background:rgba(255,255,255,.08);color:rgba(255,255,255,.6);border:1px solid var(--border);}
+.sig-btn.secondary:hover{background:rgba(255,255,255,.14);}
+.sig-hint{font-size:.72rem;opacity:.4;text-align:center;}
+
+/* ── GALLERY WALL ── */
+#galleryWall{
+  position:fixed;inset:0;z-index:700;
+  background:rgba(7,8,15,.95);backdrop-filter:blur(10px);
+  display:none;flex-direction:column;
+  overflow:hidden;
+}
+#galleryWall.open{display:flex;}
+.gallery-header{padding:16px 24px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid var(--border);flex-shrink:0;}
+.gallery-header h2{font-family:'Fredoka One',cursive;font-size:1.5rem;
+  background:linear-gradient(135deg,var(--gold),var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.gallery-grid{
+  flex:1;overflow-y:auto;padding:20px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;
+  align-content:start;
+}
+.gallery-grid::-webkit-scrollbar{width:4px;}
+.gallery-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:2px;}
+.gallery-card{
+  background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:14px;
+  overflow:hidden;cursor:pointer;transition:all .2s;position:relative;
+}
+.gallery-card:hover{transform:scale(1.02);border-color:rgba(255,255,255,.2);}
+.gallery-card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;}
+.gallery-card .sig-strip{
+  padding:8px 10px;display:flex;align-items:center;justify-content:space-between;
+}
+.gallery-card .sig-thumb{height:32px;max-width:120px;object-fit:contain;opacity:.85;}
+.gallery-card .vote-area{display:flex;align-items:center;gap:6px;font-size:.8rem;font-weight:700;}
+.gallery-card .heart-btn{
+  font-size:1.2rem;cursor:pointer;transition:transform .15s;
+  position:relative;
+}
+.gallery-card .heart-btn:hover{transform:scale(1.3);}
+.gallery-card .vote-count{color:var(--accent);font-family:'Fredoka One',cursive;font-size:1rem;}
+
+/* Vote ring (hover-to-vote with hand) */
+/* ── VOTE OVERLAY — fills the whole card when hovering ── */
+.vote-ring{
+  position:absolute;inset:0;border-radius:13px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  background:rgba(7,8,15,.62);backdrop-filter:blur(3px);
+  border:2px solid transparent;
+  opacity:0;transition:opacity .25s,border-color .25s;pointer-events:none;
+  z-index:10;
+}
+.gallery-card.hovering .vote-ring{
+  opacity:1;border-color:var(--accent);
+  box-shadow:inset 0 0 0 1px rgba(255,107,255,.2), 0 0 24px rgba(255,107,255,.3);
+}
+.vr-emoji{font-size:2.4rem;filter:drop-shadow(0 0 10px rgba(255,107,255,.8));}
+.vr-label{font-size:.75rem;font-weight:800;color:rgba(255,255,255,.85);letter-spacing:.5px;}
+.vr-bar-wrap{width:80%;height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden;margin-top:4px;}
+.vr-bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--teal),var(--accent));border-radius:3px;transition:width .05s linear;}
+
+/* Trophy badges */
+.trophy-badge{
+  position:absolute;top:8px;left:8px;
+  background:rgba(7,8,15,.85);border-radius:99px;padding:2px 8px;
+  font-size:.72rem;font-weight:800;
+}
+
+/* ── TWO-HAND PREVIEW ── */
+#twoHandPreview{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  z-index:205;pointer-events:none;font-size:.75rem;font-weight:700;color:var(--teal);
+  text-align:center;opacity:0;transition:opacity .2s;text-shadow:0 0 12px var(--teal);}
+#twoHandPreview.show{opacity:1;}
+
+/* ── VIDEO ── */
+#videoEl{display:none;}
+#camPreview{position:fixed;bottom:var(--toolbar-h,72px);left:18px;z-index:190;
+  width:160px;height:104px;border-radius:10px;border:1.5px solid var(--border);
+  object-fit:cover;transform:scaleX(-1);opacity:.75;display:none;}
+#camPreview.show{display:block;}
+
+/* ── CURSORS ── */
+#cursorL,#cursorR{position:fixed;pointer-events:none;z-index:300;border-radius:50%;
+  transform:translate(-50%,-50%);transition:width .07s,height .07s,background .1s;mix-blend-mode:screen;}
+
+/* ── PINCH FLASH ── */
+#pinchFlash{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);
+  font-size:2.2rem;pointer-events:none;z-index:300;transition:transform .14s;
+  filter:drop-shadow(0 0 14px white);}
+#pinchFlash.show{transform:translate(-50%,-50%) scale(1);}
+
+/* ── CONFETTI ── */
+.confetti{position:fixed;pointer-events:none;z-index:900;border-radius:2px;animation:fall linear forwards;}
+@keyframes fall{0%{transform:translateY(-20px) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:var(--toolbar-h,72px);left:50%;
+  transform:translateX(-50%) translateY(20px);
+  background:rgba(7,8,15,.94);border:1px solid var(--border);border-radius:10px;
+  padding:8px 18px;font-size:.8rem;font-weight:700;z-index:400;opacity:0;
+  pointer-events:none;transition:opacity .25s,transform .25s;backdrop-filter:blur(10px);}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ── SPLASH ── */
+#splash{position:fixed;inset:0;z-index:999;
+  background:radial-gradient(ellipse at 50% 40%,#12082a 0%,var(--bg) 70%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;padding:20px;transition:opacity .6s;}
+#splash h1{font-family:'Fredoka One',cursive;font-size:clamp(2.2rem,7vw,5rem);
+  background:linear-gradient(135deg,var(--accent),var(--teal),var(--gold));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  text-align:center;line-height:1.05;}
+#splash .sub{max-width:400px;text-align:center;opacity:.6;line-height:1.6;font-size:.9rem;}
+.hint-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:520px;width:100%;}
+.hint-card{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:10px 8px;text-align:center;}
+.hint-card .ic{font-size:1.4rem;margin-bottom:3px;}
+.hint-card p{font-size:.67rem;opacity:.65;line-height:1.4;}
+.go-btn{padding:13px 38px;background:linear-gradient(135deg,var(--accent),#a855f7);
+  border:none;border-radius:99px;font-family:'Fredoka One',cursive;font-size:1.2rem;
+  color:#fff;cursor:pointer;box-shadow:0 8px 28px rgba(255,107,255,.4);transition:all .2s;}
+.go-btn:hover{transform:scale(1.05);}
+
+/* Rainbow text */
+.rainbow-text{background:linear-gradient(90deg,#ff6bff,#ff9f43,#ffd76b,#6bffd4,#5b8cff,#ff6bff);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-size:200%;animation:rainbowShift 2s linear infinite;}
+@keyframes rainbowShift{0%{background-position:0%}100%{background-position:200%}}
+@keyframes waveFlash{0%{opacity:1}100%{opacity:0}}
+@keyframes rippleOut{0%{transform:translate(-50%,-50%) scale(0);opacity:1}100%{transform:translate(-50%,-50%) scale(6);opacity:0}}
+
+/* Gallery close btn */
+.close-btn{padding:6px 16px;border-radius:99px;border:1px solid var(--border);
+  background:var(--surface);color:#fff;font-size:.8rem;cursor:pointer;
+  display:flex;align-items:center;gap:6px;transition:all .2s;}
+.close-btn:hover{background:rgba(255,255,255,.12);}
+
+/* Empty gallery state */
+.gallery-empty{grid-column:1/-1;text-align:center;padding:60px 20px;opacity:.4;}
+.gallery-empty .big{font-size:3rem;margin-bottom:10px;}
+.gallery-empty p{font-size:.9rem;}
+
+/* Session stats bar */
+.session-stats{padding:8px 24px;border-top:1px solid var(--border);
+  display:flex;gap:24px;font-size:.75rem;opacity:.5;flex-shrink:0;}
+.session-stats span{display:flex;align-items:center;gap:5px;}
+/* ── POINTER CURSOR ── */
+#pointerCursor {
+  position: fixed; pointer-events: none; z-index: 500;
+  transform: translate(-10%, -10%);
+  font-size: 2rem;
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,.6));
+  transition: transform .08s;
+  display: none;
+}
+#pointerCursor.clicking {
+  transform: translate(-10%,-10%) scale(0.8);
+  filter: drop-shadow(0 0 12px #ff6bff) drop-shadow(0 2px 8px rgba(0,0,0,.6));
+}
+/* Wave bar already injected by JS */
+</style>
+</head>
+<body>
+
+<!-- ATTRACT CANVAS (background animations) -->
+<canvas id="attractCanvas"></canvas>
+
+<!-- MAIN DRAW CANVAS -->
+<canvas id="drawCanvas"></canvas>
+
+<!-- ATTRACT OVERLAY -->
+<div id="attractOverlay">
+  <div class="attract-arrow">☝️</div>
+  <h2>Point your finger<br>and start drawing!</h2>
+  <p>No buttons needed — just raise your hand to the camera</p>
+  <div style="display:flex;gap:12px;font-size:.8rem;opacity:.5;margin-top:4px;">
+    <span>☝️ point to draw</span>
+    <span>✊ fist to lift</span>
+    <span>✌️ peace to erase</span>
+    <span>👋 wave to clear</span>
+  </div>
+</div>
+
+<!-- SPLASH -->
+<div id="splash">
+  <h1>✨ FingerCanvas</h1>
+  <p class="sub">Draw with your finger, sign your name, vote for your favourite — no touch needed!</p>
+  <div class="hint-grid">
+    <div class="hint-card"><div class="ic">☝️</div><p><strong>Point</strong> to draw</p></div>
+    <div class="hint-card"><div class="ic">✊</div><p><strong>Curl</strong> to lift pen</p></div>
+    <div class="hint-card"><div class="ic">✌️</div><p><strong>Peace</strong> to erase stroke</p></div>
+    <div class="hint-card"><div class="ic">👋</div><p><strong>Wave</strong> open hand to clear canvas</p></div>
+  </div>
+  <button class="go-btn" id="startBtn">Allow Camera & Start 🎨</button>
+  <p style="font-size:.7rem;opacity:.3;text-align:center">Camera stays local — nothing uploaded.</p>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">✨ FingerCanvas</div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <button id="btnSaveWork">💾 Save & Sign</button>
+    <button class="tbtn teal" id="btnGallery" title="Gallery & Voting">🖼️</button>
+    <div class="status-pill"><div class="dot" id="statusDot"></div><span id="statusText">Ready</span></div>
+  </div>
+</header>
+
+<!-- HUD -->
+<div class="hud-right">
+  <div class="score-num" id="scoreNum">0</div>
+  <div class="score-lbl">strokes</div>
+  <div class="mode-badge" id="modeBadge">✏️ DRAW</div>
+  <!-- Two-hand colour indicator — hidden until both hands detected -->
+  <div id="handColors">
+    <div class="hc-slot"><div class="hc-dot" id="hcDotL"></div>L</div>
+    <div class="hc-div"></div>
+    <div class="hc-slot">R<div class="hc-dot" id="hcDotR"></div></div>
+  </div>
+</div>
+
+<!-- SHAPE TRAY -->
+<div id="shapeTray">
+  <button class="shape-btn on" data-shape="circle">⭕</button>
+  <button class="shape-btn" data-shape="square">🔲</button>
+  <button class="shape-btn" data-shape="triangle">🔺</button>
+  <button class="shape-btn" data-shape="star">⭐</button>
+  <button class="shape-btn" data-shape="heart">❤️</button>
+  <button class="shape-btn" data-shape="arrow">➡️</button>
+  <button class="shape-btn" data-shape="lightning">⚡</button>
+</div>
+
+<!-- TWO-HAND PREVIEW -->
+<div id="twoHandPreview">🤲 spread apart + pinch both to stamp!</div>
+
+<!-- SIGNATURE MODAL -->
+<div id="sigModal">
+  <div class="sig-box">
+    <h2>✍️ Sign Your Work</h2>
+    <p>Draw your signature with your <strong>finger in front of the camera</strong>, or use your mouse/touchpad.<br>It will appear on your saved artwork.</p>
+    <canvas id="sigCanvas" width="420" height="160"></canvas>
+    <p class="sig-hint">☝️ Point your finger over the box — or click/drag with mouse</p>
+    <div class="sig-btns">
+      <button class="sig-btn secondary" id="sigClear">Clear</button>
+      <button class="sig-btn secondary" id="sigSkip">Skip signature</button>
+      <button class="sig-btn primary" id="sigDone">Save to Gallery ✨</button>
+    </div>
+  </div>
+</div>
+
+<!-- GALLERY WALL -->
+<div id="galleryWall">
+  <div class="gallery-header">
+    <h2>🖼️ Gallery — Vote for your favourite!</h2>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:.75rem;opacity:.6;">☝️ Point at a card and hold still for 2 seconds to vote ❤️</span>
+      <button class="close-btn" id="btnCloseGallery">✕ Close</button>
+    </div>
+  </div>
+  <div class="gallery-grid" id="galleryGrid">
+    <div class="gallery-empty">
+      <div class="big">🎨</div>
+      <p>No artworks yet — draw something and save it!</p>
+    </div>
+  </div>
+  <div class="session-stats">
+    <span>🎨 <b id="statWorks">0</b> works saved</span>
+    <span>❤️ <b id="statVotes">0</b> total votes</span>
+    <span>🏆 Most loved: <b id="statTop">—</b></span>
+  </div>
+</div>
+
+<!-- VIDEO -->
+<video id="videoEl" autoplay playsinline muted></video>
+<video id="camPreview" autoplay playsinline muted></video>
+
+<!-- CURSORS + EFFECTS -->
+<div id="cursorL"></div>
+<div id="cursorR"></div>
+<div id="pinchFlash">🌈</div>
+<div id="pointerCursor">☝️</div>
+<div id="toast"></div>
+
+<!-- TOOLBAR -->
+<div id="toolbar">
+  <div style="display:flex;gap:5px;align-items:center;">
+    <button class="tbtn on"  id="toolPen"    title="Pen (P)">✏️</button>
+    <button class="tbtn"     id="toolBrush"  title="Brush (B)">🖌️</button>
+    <button class="tbtn"     id="toolSpray"  title="Spray (S)">💨</button>
+    <button class="tbtn"     id="toolNeon"   title="Neon (N)">🌟</button>
+    <button class="tbtn"     id="toolEraser" title="Eraser (E)">🧹</button>
+  </div>
+  <div class="sep"></div>
+  <button class="tbtn" id="btnRainbow" title="Rainbow (R)">🌈</button>
+  <div class="sep"></div>
+  <div id="colorPalette" style="display:flex;gap:5px;align-items:center;"></div>
+  <div class="sep"></div>
+  <input type="range" class="sz-slider" id="sizeSlider" min="2" max="50" value="10">
+  <div class="sep"></div>
+  <button class="tbtn" id="btnShapes" title="Shapes">🔷</button>
+  <div class="sep"></div>
+  <button class="tbtn" id="btnPointer" title="Pointer/Click mode (X)">🖱️</button>
+  <div class="sep"></div>
+  <button class="tbtn" id="btnClear"    title="Clear (C)">🗑️</button>
+  <button class="tbtn" id="btnConfetti" title="Celebrate">🎉</button>
+  <button class="tbtn" id="btnCam"      title="Camera preview" style="font-size:.75rem">📷</button>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+// CONSTANTS
+// ════════════════════════════════════════════════════════════════
+const PALETTE = ['#ff6bff','#ff4d4d','#ff9f43','#ffd76b','#6bffd4','#4dd2ff','#4d79ff','#ffffff','#111111'];
+const RAINBOW_SPEED = 2;
+const ATTRACT_IDLE  = 25000; // ms before attract mode kicks in
+
+// ════════════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════════════
+let tool        = 'pen';
+let brushSize   = 10;
+let rainbowMode = false;
+let rainbowHue  = 0;
+let strokeCount = 0;
+let selectedShape = 'circle';
+let shapeTrayOpen = false;
+
+// Gallery
+let gallery = []; // [{img, sig, votes, id, signerName}]
+let galleryIdCounter = 0;
+let hoverCard = null;       // currently hovered gallery card
+let hoverProgress = 0;      // 0..1
+let hoverInterval = null;
+
+// Attract mode
+let idleTimer = null;
+let attractActive = false;
+let attractParticles = [];
+
+// Per-hand state
+const hand = {
+  L:{ drawing:false, lastX:null, lastY:null, color:PALETTE[0], colorIdx:0 },
+  R:{ drawing:false, lastX:null, lastY:null, color:PALETTE[0], colorIdx:0 },
+};
+let pinchWas    = [false,false];
+let lastPinchT  = [0,0];
+let lastLM      = [null,null];
+
+// ── WAVE-TO-ERASE STATE ──────────────────────────────────────────────────
+// Simpler approach: track direction reversals of wrist X position
+// A wave = at least 2 clear direction changes within WAVE_MAX_MS
+const WAVE_MAX_MS    = 1200;  // window to detect reversals
+const WAVE_COOLDOWN  = 2000;  // ms before another wave fires
+const WAVE_REVERSAL  = 2;     // number of direction changes needed
+const WAVE_MIN_STEP  = 0.06;  // min fraction of width per movement segment
+let wavePositions    = [];    // [{x, t}]
+let waveDir          = 0;     // current direction: +1 right, -1 left, 0 unknown
+let waveReversals    = 0;     // how many direction flips detected
+let lastWaveTime     = 0;
+// Progress bar element (injected into DOM)
+let waveBarEl        = null;
+
+// ── SIG-PAD HAND TRACKING STATE ─────────────────────────────────────────
+let sigHandDrawing   = false;
+let sigHandLastX     = null;
+let sigHandLastY     = null;
+
+// ── POINTER/CLICK MODE ───────────────────────────────────────────────────
+// When enabled: index finger moves a virtual cursor; 
+// curling the finger (tip drops below PIP) = click
+let pointerMode      = false;
+let pointerCursorEl  = null;  // the big pointer cursor element
+let pointerWasClick  = false; // debounce
+let pointerClickCooldown = 0;
+
+// ════════════════════════════════════════════════════════════════
+// DOM REFS
+// ════════════════════════════════════════════════════════════════
+const canvas       = document.getElementById('drawCanvas');
+const ctx          = canvas.getContext('2d');
+const aCanvas      = document.getElementById('attractCanvas');
+const actx         = aCanvas.getContext('2d');
+const video        = document.getElementById('videoEl');
+const camPreview   = document.getElementById('camPreview');
+const statusDot    = document.getElementById('statusDot');
+const statusText   = document.getElementById('statusText');
+const modeBadge    = document.getElementById('modeBadge');
+const scoreNum     = document.getElementById('scoreNum');
+const cursorL      = document.getElementById('cursorL');
+const cursorR      = document.getElementById('cursorR');
+const pinchFlash   = document.getElementById('pinchFlash');
+const sigModal     = document.getElementById('sigModal');
+const sigCanvas    = document.getElementById('sigCanvas');
+const sigCtx       = sigCanvas.getContext('2d');
+const galleryWall  = document.getElementById('galleryWall');
+const galleryGrid  = document.getElementById('galleryGrid');
+const attractOvl   = document.getElementById('attractOverlay');
+const twoHandPrev  = document.getElementById('twoHandPreview');
+
+// ════════════════════════════════════════════════════════════════
+// CANVAS RESIZE
+// ════════════════════════════════════════════════════════════════
+function resizeAll(){
+  const d = ctx.getImageData(0,0,canvas.width,canvas.height);
+  canvas.width = aCanvas.width = window.innerWidth;
+  canvas.height= aCanvas.height= window.innerHeight;
+  drawBg(); try{ctx.putImageData(d,0,0);}catch(e){}
+  updateToolbarVar();
+}
+function drawBg(){
+  ctx.fillStyle='#07080f'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle='rgba(255,255,255,0.025)'; ctx.lineWidth=1;
+  for(let x=0;x<canvas.width;x+=44){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke();}
+  for(let y=0;y<canvas.height;y+=44){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke();}
+}
+resizeAll();
+window.addEventListener('resize',resizeAll);
+
+function updateToolbarVar(){
+  const tb=document.getElementById('toolbar');
+  if(!tb)return;
+  document.documentElement.style.setProperty('--toolbar-h',(tb.offsetHeight+22)+'px');
+}
+setTimeout(updateToolbarVar,120);
+
+// ════════════════════════════════════════════════════════════════
+// ATTRACT MODE
+// ════════════════════════════════════════════════════════════════
+function resetIdleTimer(){
+  clearTimeout(idleTimer);
+  if(attractActive) deactivateAttract();
+  idleTimer = setTimeout(activateAttract, ATTRACT_IDLE);
+}
+
+function activateAttract(){
+  attractActive = true;
+  attractOvl.classList.add('show');
+  attractParticles = [];
+  for(let i=0;i<60;i++) attractParticles.push(newParticle());
+  requestAnimationFrame(animateAttract);
+}
+
+function deactivateAttract(){
+  attractActive = false;
+  attractOvl.classList.remove('show');
+  actx.clearRect(0,0,aCanvas.width,aCanvas.height);
+}
+
+function newParticle(){
+  return {
+    x: Math.random()*aCanvas.width,
+    y: Math.random()*aCanvas.height,
+    vx:(Math.random()-.5)*1.5,
+    vy:(Math.random()-.5)*1.5,
+    r: Math.random()*3+1,
+    hue: Math.random()*360,
+    alpha: Math.random()*.6+.2,
+    life:0, maxLife: 200+Math.random()*200,
+  };
+}
+
+function animateAttract(){
+  if(!attractActive)return;
+  actx.clearRect(0,0,aCanvas.width,aCanvas.height);
+  attractParticles.forEach((p,i)=>{
+    p.x+=p.vx; p.y+=p.vy; p.hue+=0.5; p.life++;
+    // Soft wrap
+    if(p.x<0)p.x=aCanvas.width; if(p.x>aCanvas.width)p.x=0;
+    if(p.y<0)p.y=aCanvas.height; if(p.y>aCanvas.height)p.y=0;
+    const fade = p.life<30 ? p.life/30 : p.life>p.maxLife-30 ? (p.maxLife-p.life)/30 : 1;
+    actx.globalAlpha = p.alpha*fade;
+    actx.fillStyle = `hsl(${p.hue},100%,65%)`;
+    actx.beginPath(); actx.arc(p.x,p.y,p.r,0,Math.PI*2); actx.fill();
+    if(p.life>=p.maxLife) attractParticles[i]=newParticle();
+  });
+  // Draw connecting lines between close particles
+  actx.globalAlpha=0.06;
+  for(let i=0;i<attractParticles.length;i++){
+    for(let j=i+1;j<attractParticles.length;j++){
+      const d=Math.hypot(attractParticles[i].x-attractParticles[j].x,attractParticles[i].y-attractParticles[j].y);
+      if(d<80){
+        actx.strokeStyle=`hsl(${attractParticles[i].hue},100%,65%)`;
+        actx.lineWidth=1;
+        actx.beginPath();actx.moveTo(attractParticles[i].x,attractParticles[i].y);
+        actx.lineTo(attractParticles[j].x,attractParticles[j].y);actx.stroke();
+      }
+    }
+  }
+  actx.globalAlpha=1;
+  requestAnimationFrame(animateAttract);
+}
+
+// ════════════════════════════════════════════════════════════════
+// PALETTE UI
+// ════════════════════════════════════════════════════════════════
+const paletteEl=document.getElementById('colorPalette');
+PALETTE.forEach((c,i)=>{
+  const sw=document.createElement('div');
+  sw.className='cswatch'+(i===0?' on':'');
+  sw.style.background=c;
+  if(c==='#111111')sw.style.outline='1px solid rgba(255,255,255,.2)';
+  sw.addEventListener('click',()=>selectColorBoth(i));
+  paletteEl.appendChild(sw);
+});
+function selectColorBoth(i){
+  hand.L.color=hand.R.color=PALETTE[i];
+  hand.L.colorIdx=hand.R.colorIdx=i;
+  document.querySelectorAll('.cswatch').forEach((s,j)=>s.classList.toggle('on',j===i));
+  if(tool==='eraser')setTool('pen');
+  updateCursors();
+}
+function cycleColor(h){
+  h.colorIdx=(h.colorIdx+1)%PALETTE.length; h.color=PALETTE[h.colorIdx];
+  document.querySelectorAll('.cswatch').forEach((s,j)=>s.classList.toggle('on',j===h.colorIdx));
+  updateCursors(); // also calls updateHandColors internally
+}
+
+// ════════════════════════════════════════════════════════════════
+// TOOLS
+// ════════════════════════════════════════════════════════════════
+function setTool(t){
+  tool=t;
+  ['Pen','Brush','Spray','Neon','Eraser'].forEach(n=>{
+    document.getElementById('tool'+n)?.classList.toggle('on',n.toLowerCase()===t);
+  });
+  updateModeBadge(); updateCursors();
+}
+['Pen','Brush','Spray','Neon','Eraser'].forEach(n=>{
+  document.getElementById('tool'+n)?.addEventListener('click',()=>setTool(n.toLowerCase()));
+});
+document.getElementById('sizeSlider').addEventListener('input',e=>{brushSize=+e.target.value;updateCursors();});
+document.getElementById('btnRainbow').addEventListener('click',()=>{
+  rainbowMode=!rainbowMode;
+  document.getElementById('btnRainbow').classList.toggle('on',rainbowMode);
+  updateModeBadge(); toast(rainbowMode?'🌈 Rainbow ON':'🌈 Rainbow OFF');
+});
+
+function updateModeBadge(){
+  if(rainbowMode){modeBadge.innerHTML='<span class="rainbow-text">🌈 RAINBOW</span>';}
+  else{const ic={pen:'✏️',brush:'🖌️',spray:'💨',neon:'🌟',eraser:'🧹'};modeBadge.textContent=(ic[tool]||'✏️')+' '+tool.toUpperCase();}
+}
+updateModeBadge();
+
+// ════════════════════════════════════════════════════════════════
+// CURSORS
+// ════════════════════════════════════════════════════════════════
+setInterval(()=>{if(rainbowMode){rainbowHue=(rainbowHue+RAINBOW_SPEED)%360;updateCursors();}},16);
+
+function updateHandColors(){
+  const hcEl = document.getElementById('handColors');
+  const dotL = document.getElementById('hcDotL');
+  const dotR = document.getElementById('hcDotR');
+  if(!hcEl||!dotL||!dotR) return;
+  const bothVisible = lastLM[0] && lastLM[1];
+  hcEl.classList.toggle('show', !!bothVisible);
+  const colL = rainbowMode ? `hsl(${rainbowHue},100%,60%)` : hand.L.color;
+  const colR = rainbowMode ? `hsl(${rainbowHue},100%,60%)` : hand.R.color;
+  dotL.style.background = colL;
+  dotL.style.boxShadow  = `0 0 7px ${colL}`;
+  dotR.style.background = colR;
+  dotR.style.boxShadow  = `0 0 7px ${colR}`;
+}
+
+function updateCursors(){
+  [cursorL,cursorR].forEach((el,i)=>{
+    const h=i===0?hand.L:hand.R;
+    const s=Math.max(brushSize*2,12);
+    el.style.width=el.style.height=s+'px';
+    if(tool==='eraser'){el.style.background='transparent';el.style.border='2px dashed rgba(255,255,255,.45)';el.style.boxShadow='none';}
+    else if(tool==='neon'){
+      const col=rainbowMode?`hsl(${rainbowHue},100%,60%)`:h.color;
+      const sz=Math.max(brushSize*0.4,3);
+      el.style.width=el.style.height=sz+'px';
+      el.style.background=col;el.style.border='none';
+      el.style.boxShadow=`0 0 ${brushSize*3+18}px ${col}, 0 0 ${brushSize*1.5+8}px ${col}cc, 0 0 ${brushSize*0.6+3}px #fff8`;
+    }
+    else{const col=rainbowMode?`hsl(${rainbowHue},100%,60%)`:h.color;el.style.background=col;el.style.border='none';el.style.boxShadow=`0 0 ${brushSize+6}px ${col}99`;}
+    el.style.opacity=h.drawing?'0.9':'0.45';
+  });
+  updateHandColors();
+}
+updateCursors();
+
+// ════════════════════════════════════════════════════════════════
+// DRAW ENGINE
+// ════════════════════════════════════════════════════════════════
+function getCol(h){return rainbowMode?`hsl(${rainbowHue},100%,60%)`:h.color;}
+
+function drawAt(h,x,y,connecting=false){
+  ctx.save();
+  if(tool==='eraser'){
+    ctx.globalCompositeOperation='destination-out';
+    ctx.strokeStyle='rgba(0,0,0,1)';ctx.lineWidth=brushSize*2.5;ctx.lineCap='round';ctx.lineJoin='round';
+    if(connecting&&h.lastX!==null){ctx.beginPath();ctx.moveTo(h.lastX,h.lastY);ctx.lineTo(x,y);ctx.stroke();}
+    else{ctx.beginPath();ctx.arc(x,y,brushSize,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,1)';ctx.fill();}
+    ctx.restore();return;
+  }
+  ctx.globalCompositeOperation='source-over';
+  const col=getCol(h);
+  if(tool==='spray'){
+    for(let i=0;i<28;i++){const a=Math.random()*Math.PI*2,r=Math.random()*brushSize*2.5;ctx.globalAlpha=Math.random()*.5+.1;ctx.fillStyle=rainbowMode?`hsl(${(rainbowHue+i*10)%360},100%,60%)`:col;ctx.beginPath();ctx.arc(x+r*Math.cos(a),y+r*Math.sin(a),Math.random()*1.5+.4,0,Math.PI*2);ctx.fill();}
+    ctx.restore();return;
+  }
+  if(tool==='neon'){
+    // ── NEON: wide dreamy bloom via shadowBlur + additive 'lighter' composite ──
+    // 'lighter' adds RGB values directly on the dark background → pure saturated glow,
+    // no grey mudding that source-over produces at low alpha.
+    ctx.globalCompositeOperation='lighter';
+    ctx.lineCap='round';ctx.lineJoin='round';
+
+    // Layer 1 — outer bloom (wide, dim)
+    ctx.shadowColor=col;ctx.shadowBlur=brushSize*5+28;
+    ctx.globalAlpha=0.18;ctx.strokeStyle=col;ctx.lineWidth=brushSize*0.5+2;
+    if(connecting&&h.lastX!==null){ctx.beginPath();ctx.moveTo(h.lastX,h.lastY);ctx.lineTo(x,y);ctx.stroke();}
+    else{ctx.beginPath();ctx.arc(x,y,(brushSize*0.5+2)/2,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}
+
+    // Layer 2 — mid bloom (tighter, brighter)
+    ctx.shadowBlur=brushSize*2+10;
+    ctx.globalAlpha=0.55;ctx.lineWidth=brushSize*0.4+1;
+    if(connecting&&h.lastX!==null){ctx.beginPath();ctx.moveTo(h.lastX,h.lastY);ctx.lineTo(x,y);ctx.stroke();}
+    else{ctx.beginPath();ctx.arc(x,y,(brushSize*0.4+1)/2,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}
+
+    // Layer 3 — core (thin, fully saturated colour — NOT white, keeps hue clean)
+    ctx.shadowBlur=brushSize+4;
+    ctx.globalAlpha=1;ctx.lineWidth=Math.max(brushSize*0.22,1.2);
+    if(connecting&&h.lastX!==null){ctx.beginPath();ctx.moveTo(h.lastX,h.lastY);ctx.lineTo(x,y);ctx.stroke();}
+    else{ctx.beginPath();ctx.arc(x,y,Math.max(brushSize*0.11,0.6),0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}
+
+    ctx.shadowBlur=0;ctx.shadowColor='transparent';
+    ctx.restore();return;
+  }
+  const alpha=tool==='brush'?0.52:1.0, lw=tool==='brush'?brushSize*2.8:brushSize;
+  ctx.globalAlpha=alpha;ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineCap='round';ctx.lineJoin='round';
+  if(connecting&&h.lastX!==null){ctx.beginPath();ctx.moveTo(h.lastX,h.lastY);ctx.lineTo(x,y);ctx.stroke();}
+  else{ctx.beginPath();ctx.arc(x,y,lw/2,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}
+  ctx.restore();
+}
+
+// ════════════════════════════════════════════════════════════════
+// SHAPE STAMPS
+// ════════════════════════════════════════════════════════════════
+document.getElementById('btnShapes').addEventListener('click',()=>{
+  shapeTrayOpen=!shapeTrayOpen;
+  document.getElementById('shapeTray').classList.toggle('open',shapeTrayOpen);
+  document.getElementById('btnShapes').classList.toggle('on',shapeTrayOpen);
+});
+document.querySelectorAll('.shape-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    selectedShape=b.dataset.shape;
+    document.querySelectorAll('.shape-btn').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+  });
+});
+function stampShape(x,y,size,col){
+  ctx.save();
+  const c=rainbowMode?`hsl(${rainbowHue},100%,60%)`:col;
+  ctx.fillStyle=c;ctx.strokeStyle=c;ctx.lineWidth=3;ctx.globalAlpha=0.92;
+  ctx.shadowColor=c;ctx.shadowBlur=14;
+  switch(selectedShape){
+    case 'circle': ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.fill();break;
+    case 'square': ctx.fillRect(x-size,y-size,size*2,size*2);break;
+    case 'triangle': ctx.beginPath();ctx.moveTo(x,y-size);ctx.lineTo(x+size*.866,y+size*.5);ctx.lineTo(x-size*.866,y+size*.5);ctx.closePath();ctx.fill();break;
+    case 'star': drawStar(ctx,x,y,5,size,size*.4);ctx.fill();break;
+    case 'heart': drawHeart(ctx,x,y,size);ctx.fill();break;
+    case 'arrow': ctx.beginPath();ctx.moveTo(x-size,y);ctx.lineTo(x+size*.4,y);ctx.lineTo(x+size*.4,y-size*.5);ctx.lineTo(x+size,y);ctx.lineTo(x+size*.4,y+size*.5);ctx.lineTo(x+size*.4,y);ctx.closePath();ctx.fill();break;
+    case 'lightning': ctx.beginPath();ctx.moveTo(x+size*.3,y-size);ctx.lineTo(x-size*.1,y-size*.1);ctx.lineTo(x+size*.2,y-size*.1);ctx.lineTo(x-size*.3,y+size);ctx.lineTo(x+size*.1,y+size*.1);ctx.lineTo(x-size*.2,y+size*.1);ctx.closePath();ctx.fill();break;
+  }
+  ctx.restore();
+}
+function drawStar(ctx,cx,cy,spikes,oR,iR){let rot=Math.PI/2*3,step=Math.PI/spikes;ctx.beginPath();ctx.moveTo(cx,cy-oR);for(let i=0;i<spikes;i++){ctx.lineTo(cx+Math.cos(rot)*oR,cy+Math.sin(rot)*oR);rot+=step;ctx.lineTo(cx+Math.cos(rot)*iR,cy+Math.sin(rot)*iR);rot+=step;}ctx.lineTo(cx,cy-oR);ctx.closePath();}
+function drawHeart(ctx,x,y,s){ctx.beginPath();ctx.moveTo(x,y+s*.3);ctx.bezierCurveTo(x,y-s*.3,x-s*1.1,y-s*.3,x-s*1.1,y+s*.2);ctx.bezierCurveTo(x-s*1.1,y+s*.9,x,y+s*1.2,x,y+s*1.2);ctx.bezierCurveTo(x,y+s*1.2,x+s*1.1,y+s*.9,x+s*1.1,y+s*.2);ctx.bezierCurveTo(x+s*1.1,y-s*.3,x,y-s*.3,x,y+s*.3);ctx.closePath();}
+
+// ════════════════════════════════════════════════════════════════
+// TWO-HAND SHAPES
+// ════════════════════════════════════════════════════════════════
+function processTwoHands(lmL,lmR){
+  if(!lmL||!lmR){twoHandPrev.classList.remove('show');return;}
+  const lx=(1-lmL[8].x)*canvas.width, ly=lmL[8].y*canvas.height;
+  const rx=(1-lmR[8].x)*canvas.width, ry=lmR[8].y*canvas.height;
+  if(lmL[8].y>=lmL[6].y||lmR[8].y>=lmR[6].y){twoHandPrev.classList.remove('show');return;}
+  const dist=Math.hypot(rx-lx,ry-ly);
+  const lP=Math.hypot((lmL[4].x-lmL[8].x)*canvas.width,(lmL[4].y-lmL[8].y)*canvas.height)<65;
+  const rP=Math.hypot((lmR[4].x-lmR[8].x)*canvas.width,(lmR[4].y-lmR[8].y)*canvas.height)<65;
+  if(dist>60){
+    twoHandPrev.textContent=`🤲 ${selectedShape} · size ${Math.round(dist/2)}px · pinch both to stamp!`;
+    twoHandPrev.classList.add('show');
+    if(lP&&rP){stampShape((lx+rx)/2,(ly+ry)/2,dist/2,hand.L.color);strokeCount++;scoreNum.textContent=strokeCount;spawnConfetti(8);toast(`🔷 ${selectedShape} stamped!`);twoHandPrev.classList.remove('show');}
+  } else {twoHandPrev.classList.remove('show');}
+}
+
+// ════════════════════════════════════════════════════════════════
+// MOUSE / TOUCH FALLBACK
+// ════════════════════════════════════════════════════════════════
+canvas.addEventListener('mousedown',e=>{resetIdleTimer();hand.R.drawing=true;hand.R.lastX=e.clientX;hand.R.lastY=e.clientY;strokeCount++;scoreNum.textContent=strokeCount;updateCursors();});
+canvas.addEventListener('mousemove',e=>{cursorR.style.left=e.clientX+'px';cursorR.style.top=e.clientY+'px';if(hand.R.drawing){drawAt(hand.R,e.clientX,e.clientY,true);hand.R.lastX=e.clientX;hand.R.lastY=e.clientY;}});
+canvas.addEventListener('mouseup',()=>{hand.R.drawing=false;hand.R.lastX=null;hand.R.lastY=null;updateCursors();});
+canvas.addEventListener('mouseleave',()=>{hand.R.drawing=false;hand.R.lastX=null;hand.R.lastY=null;});
+canvas.addEventListener('touchstart',e=>{e.preventDefault();resetIdleTimer();const t=e.touches[0];hand.R.drawing=true;hand.R.lastX=t.clientX;hand.R.lastY=t.clientY;strokeCount++;scoreNum.textContent=strokeCount;updateCursors();},{passive:false});
+canvas.addEventListener('touchmove',e=>{e.preventDefault();const t=e.touches[0];cursorR.style.left=t.clientX+'px';cursorR.style.top=t.clientY+'px';if(hand.R.drawing){drawAt(hand.R,t.clientX,t.clientY,true);hand.R.lastX=t.clientX;hand.R.lastY=t.clientY;}},{passive:false});
+canvas.addEventListener('touchend',()=>{hand.R.drawing=false;hand.R.lastX=null;hand.R.lastY=null;updateCursors();});
+
+// ════════════════════════════════════════════════════════════════
+// SIGNATURE PAD
+// ════════════════════════════════════════════════════════════════
+let sigDrawing=false, sigLastX=null, sigLastY=null;
+
+function initSigPad(){
+  sigCtx.clearRect(0,0,sigCanvas.width,sigCanvas.height);
+  // Faint guide line
+  sigCtx.strokeStyle='rgba(255,255,255,.08)';sigCtx.lineWidth=1;
+  sigCtx.beginPath();sigCtx.moveTo(20,sigCanvas.height-30);sigCtx.lineTo(sigCanvas.width-20,sigCanvas.height-30);sigCtx.stroke();
+}
+initSigPad();
+
+function sigDraw(x,y,connecting){
+  sigCtx.strokeStyle='#fff';sigCtx.lineWidth=3;sigCtx.lineCap='round';sigCtx.lineJoin='round';
+  if(connecting&&sigLastX!==null){sigCtx.beginPath();sigCtx.moveTo(sigLastX,sigLastY);sigCtx.lineTo(x,y);sigCtx.stroke();}
+  else{sigCtx.beginPath();sigCtx.arc(x,y,1.5,0,Math.PI*2);sigCtx.fillStyle='#fff';sigCtx.fill();}
+  sigLastX=x;sigLastY=y;
+}
+
+// Normalise coords to sigCanvas space
+function sigCoords(e,isTouch){
+  const r=sigCanvas.getBoundingClientRect();
+  const scaleX=sigCanvas.width/r.width, scaleY=sigCanvas.height/r.height;
+  const src=isTouch?e.touches[0]:e;
+  return{x:(src.clientX-r.left)*scaleX, y:(src.clientY-r.top)*scaleY};
+}
+sigCanvas.addEventListener('mousedown',e=>{sigDrawing=true;const p=sigCoords(e);sigDraw(p.x,p.y,false);});
+sigCanvas.addEventListener('mousemove',e=>{if(!sigDrawing)return;const p=sigCoords(e);sigDraw(p.x,p.y,true);});
+sigCanvas.addEventListener('mouseup',()=>{sigDrawing=false;sigLastX=sigLastY=null;});
+sigCanvas.addEventListener('touchstart',e=>{e.preventDefault();sigDrawing=true;const p=sigCoords(e,true);sigDraw(p.x,p.y,false);},{passive:false});
+sigCanvas.addEventListener('touchmove',e=>{e.preventDefault();if(!sigDrawing)return;const p=sigCoords(e,true);sigDraw(p.x,p.y,true);},{passive:false});
+sigCanvas.addEventListener('touchend',()=>{sigDrawing=false;sigLastX=sigLastY=null;});
+
+document.getElementById('sigClear').addEventListener('click',initSigPad);
+document.getElementById('sigSkip').addEventListener('click',()=>commitToGallery(null));
+document.getElementById('sigDone').addEventListener('click',()=>{
+  // Check if anything was drawn
+  const d=sigCtx.getImageData(0,0,sigCanvas.width,sigCanvas.height).data;
+  const hasContent=d.some((v,i)=>i%4===3&&v>10);
+  commitToGallery(hasContent ? sigCanvas.toDataURL() : null);
+});
+
+// ════════════════════════════════════════════════════════════════
+// SAVE & GALLERY
+// ════════════════════════════════════════════════════════════════
+document.getElementById('btnSaveWork').addEventListener('click',openSigModal);
+function openSigModal(){
+  initSigPad();
+  sigModal.classList.add('open');
+}
+
+function commitToGallery(sigDataUrl){
+  sigModal.classList.remove('open');
+  const imgUrl = canvas.toDataURL('image/png');
+  const entry = {
+    id: ++galleryIdCounter,
+    img: imgUrl,
+    sig: sigDataUrl,
+    votes: 0,
+    ts: Date.now(),
+  };
+  gallery.push(entry);
+  renderGallery();
+  // Clear canvas for next person
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawBg();
+  strokeCount=0; scoreNum.textContent=0;
+  spawnConfetti(20);
+  toast('🎨 Saved to gallery! Beautiful work ✨');
+  resetIdleTimer();
+}
+
+// ════════════════════════════════════════════════════════════════
+// GALLERY RENDER
+// ════════════════════════════════════════════════════════════════
+function renderGallery(){
+  if(gallery.length===0){
+    galleryGrid.innerHTML='<div class="gallery-empty"><div class="big">🎨</div><p>No artworks yet — draw something and save it!</p></div>';
+  } else {
+    const sorted=[...gallery].sort((a,b)=>b.votes-a.votes);
+    const trophies=['🥇','🥈','🥉'];
+    galleryGrid.innerHTML='';
+    sorted.forEach((item,i)=>{
+      const card=document.createElement('div');
+      card.className='gallery-card';
+      card.dataset.id=item.id;
+      card.innerHTML=`
+        <img src="${item.img}" alt="Artwork ${item.id}" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;">
+        <div class="sig-strip">
+          ${item.sig ? `<img class="sig-thumb" src="${item.sig}" alt="signature">` : '<span style="opacity:.3;font-size:.72rem">anonymous</span>'}
+          <div class="vote-area">
+            <span class="vote-count" id="vc-${item.id}">${item.votes}</span>
+            <span style="color:var(--accent);font-size:1rem;">❤️</span>
+          </div>
+        </div>
+        <div class="vote-ring" id="vr-${item.id}">
+          <div class="vr-emoji">❤️</div>
+          <div class="vr-label" id="vrl-${item.id}">Hold still to vote!</div>
+          <div class="vr-bar-wrap"><div class="vr-bar-fill" id="vrf-${item.id}" style="width:0%"></div></div>
+        </div>
+        ${i<3&&item.votes>0?`<div class="trophy-badge">${trophies[i]}</div>`:''}
+      `;
+      // Click vote (mouse fallback — still works with mouse click)
+      card.addEventListener('click', e => {
+        // Only if not already voted via hover
+        voteFor(item.id);
+      });
+      galleryGrid.appendChild(card);
+    });
+  }
+  updateGalleryStats();
+}
+
+function voteFor(id){
+  const item=gallery.find(g=>g.id===id);
+  if(!item)return;
+  item.votes++;
+  renderGallery();
+  spawnConfetti(6);
+  toast('❤️ Vote counted!');
+}
+
+function updateGalleryStats(){
+  document.getElementById('statWorks').textContent=gallery.length;
+  const totalVotes=gallery.reduce((s,g)=>s+g.votes,0);
+  document.getElementById('statVotes').textContent=totalVotes;
+  if(gallery.length>0){
+    const top=gallery.reduce((a,b)=>a.votes>b.votes?a:b);
+    document.getElementById('statTop').textContent=top.votes>0?`Art #${top.id} (${top.votes} ❤️)`:'—';
+  }
+}
+
+// Gallery open/close
+document.getElementById('btnGallery').addEventListener('click',()=>{galleryWall.classList.add('open');renderGallery();});
+document.getElementById('btnCloseGallery').addEventListener('click',()=>{galleryWall.classList.remove('open');resetIdleTimer();});
+
+// ════════════════════════════════════════════════════════════════
+// GALLERY HAND-HOVER VOTING
+// ════════════════════════════════════════════════════════════════
+// When gallery is open, check if the index fingertip hovers over a card
+// for 2 seconds → auto vote
+const HOVER_VOTE_TIME     = 2000; // ms to hold still to cast a vote
+const HOVER_VOTE_COOLDOWN = 2000; // ms lockout after a vote fires
+let hoverVoteTimer     = null;
+let hoverVoteCard      = null;   // card id currently being hovered
+let hoverVoteStart     = null;
+let votingLocked       = false;  // true during post-vote cooldown
+let cooldownTickTimer  = null;   // the setInterval for cooldown countdown
+
+// ── GALLERY FINGER CURSOR ────────────────────────────────────────────────
+// A visible large cursor so users know where their finger is pointing
+let galCursorEl = null;
+
+function showGalleryCursor(x, y, lm) {
+  if (!galCursorEl) {
+    galCursorEl = document.createElement('div');
+    galCursorEl.id = 'galCursor';
+    galCursorEl.style.cssText = `
+      position:fixed;pointer-events:none;z-index:800;
+      font-size:2.5rem;transform:translate(-20%,-10%);
+      filter:drop-shadow(0 2px 10px rgba(0,0,0,.5));
+      transition:left .05s,top .05s;
+    `;
+    galCursorEl.textContent = '☝️';
+    document.body.appendChild(galCursorEl);
+  }
+  galCursorEl.style.display = 'block';
+  galCursorEl.style.left = x + 'px';
+  galCursorEl.style.top  = y + 'px';
+
+  // Check if index is extended — if not, show fist emoji
+  const indexUp = lm[8].y < lm[6].y - 0.015;
+  galCursorEl.textContent = indexUp ? '☝️' : '✊';
+}
+
+function hideGalleryCursor() {
+  if (galCursorEl) galCursorEl.style.display = 'none';
+}
+
+function checkGalleryHover(x, y) {
+  if (!galleryWall.classList.contains('open')) return;
+  if (votingLocked) return;
+
+  // Walk up DOM to find the gallery-card ancestor
+  let el = document.elementFromPoint(x, y);
+  let card = null;
+  while (el && el !== document.body) {
+    if (el.classList && el.classList.contains('gallery-card')) { card = el; break; }
+    el = el.parentElement;
+  }
+
+  if (card) {
+    const id = +card.dataset.id;
+
+    if (hoverVoteCard !== id) {
+      // New card entered — reset any in-progress timer
+      clearHoverVote();
+      hoverVoteCard  = id;
+      hoverVoteStart = Date.now();
+      card.classList.add('hovering');
+
+      hoverVoteTimer = setInterval(() => {
+        if (votingLocked) { clearHoverVote(); return; }
+
+        const elapsed  = Date.now() - hoverVoteStart;
+        const pct      = Math.min(elapsed / HOVER_VOTE_TIME, 1);
+        const secsLeft = Math.ceil((1 - pct) * HOVER_VOTE_TIME / 1000);
+
+        // Update progress bar and label directly on the card
+        const fill  = card.querySelector('.vr-bar-fill');
+        const label = card.querySelector('.vr-label');
+        if (fill)  fill.style.width = (pct * 100) + '%';
+        if (label) label.textContent = pct >= 1 ? '❤️ Voted!' : `Hold still… ${secsLeft}s`;
+
+        if (pct >= 1) {
+          clearHoverVote();
+          voteFor(id);         // increments vote count + re-renders gallery
+          startVoteCooldown(); // locks voting for 2s
+        }
+      }, 50);
+    }
+  } else {
+    // Finger moved off all cards
+    clearHoverVote();
+  }
+}
+
+function clearHoverVote() {
+  if (hoverVoteTimer) { clearInterval(hoverVoteTimer); hoverVoteTimer = null; }
+
+  // Reset all hovering cards visually
+  document.querySelectorAll('.gallery-card.hovering').forEach(card => {
+    card.classList.remove('hovering');
+    const fill  = card.querySelector('.vr-bar-fill');
+    const label = card.querySelector('.vr-label');
+    if (fill)  fill.style.width  = '0%';
+    if (label) label.textContent = 'Hold still to vote!';
+  });
+
+  hoverVoteCard  = null;
+  hoverVoteStart = null;
+}
+
+function startVoteCooldown() {
+  votingLocked = true;
+  clearHoverVote();
+  if (cooldownTickTimer) { clearInterval(cooldownTickTimer); cooldownTickTimer = null; }
+
+  // Build or reuse the cooldown banner
+  let banner = document.getElementById('voteCooldownBanner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'voteCooldownBanner';
+    banner.style.cssText = `
+      position:fixed; top:58px; left:50%; transform:translateX(-50%);
+      z-index:910; background:rgba(7,8,15,.95);
+      border:1px solid rgba(107,255,212,.35); border-radius:14px;
+      padding:10px 22px; font-size:.82rem; font-weight:700;
+      display:flex; align-items:center; gap:12px;
+      backdrop-filter:blur(14px);
+      box-shadow:0 6px 24px rgba(0,0,0,.6);
+      pointer-events:none;
+    `;
+    document.body.appendChild(banner);
+  }
+
+  // Always fully rebuild inner HTML so values are fresh
+  banner.innerHTML = `
+    <span style="font-size:1.4rem">⏳</span>
+    <div>
+      <div style="color:rgba(255,255,255,.85);margin-bottom:5px;">
+        Next vote ready in <b id="cdSecs">2</b>s
+      </div>
+      <div style="width:160px;height:5px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden;">
+        <div id="cdFill" style="height:100%;width:100%;
+          background:linear-gradient(90deg,var(--teal),var(--accent));
+          border-radius:3px;"></div>
+      </div>
+    </div>`;
+  banner.style.opacity = '1';
+  banner.style.transition = 'opacity .25s';
+
+  const start = Date.now();
+  cooldownTickTimer = setInterval(() => {
+    const elapsed  = Date.now() - start;
+    const pct      = Math.min(elapsed / HOVER_VOTE_COOLDOWN, 1);
+    const secsLeft = Math.ceil((1 - pct) * HOVER_VOTE_COOLDOWN / 1000);
+
+    const fill = document.getElementById('cdFill');
+    const secs = document.getElementById('cdSecs');
+    if (fill) fill.style.width = ((1 - pct) * 100) + '%';
+    if (secs) secs.textContent = secsLeft;
+
+    if (pct >= 1) {
+      clearInterval(cooldownTickTimer);
+      cooldownTickTimer = null;
+      votingLocked      = false;
+      hoverVoteCard     = null; // ← KEY: force next hover to be treated as new card
+      banner.innerHTML  = `<span style="font-size:1.4rem">✅</span>
+        <div style="color:var(--teal);font-weight:800;">Ready! Point at a card to vote</div>`;
+      setTimeout(() => { banner.style.opacity = '0'; }, 1200);
+    }
+  }, 50);
+}
+
+// ════════════════════════════════════════════════════════════════
+// ACTIONS
+// ════════════════════════════════════════════════════════════════
+document.getElementById('btnClear').addEventListener('click',()=>{
+  ctx.clearRect(0,0,canvas.width,canvas.height);drawBg();
+  strokeCount=0;scoreNum.textContent=0;spawnConfetti(10);resetIdleTimer();
+});
+document.getElementById('btnConfetti').addEventListener('click',()=>spawnConfetti(45));
+document.getElementById('btnCam').addEventListener('click',()=>camPreview.classList.toggle('show'));
+
+// ════════════════════════════════════════════════════════════════
+// CONFETTI
+// ════════════════════════════════════════════════════════════════
+function spawnConfetti(n=20){
+  const cols=['#ff6bff','#6bffd4','#ffd76b','#4dd2ff','#ff4d4d','#fff'];
+  for(let i=0;i<n;i++){
+    const el=document.createElement('div');el.className='confetti';const sz=Math.random()*10+6;
+    el.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}vw;top:-20px;background:${cols[Math.floor(Math.random()*cols.length)]};animation-duration:${Math.random()*2+1.5}s;animation-delay:${Math.random()*.4}s;border-radius:${Math.random()>.5?'50%':'2px'};`;
+    document.body.appendChild(el);setTimeout(()=>el.remove(),3500);
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════════════════════════════
+let toastTimer;
+function toast(msg){
+  const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400);
+}
+
+// ════════════════════════════════════════════════════════════════
+// KEYBOARD
+// ════════════════════════════════════════════════════════════════
+document.addEventListener('keydown',e=>{
+  const m={p:'pen',b:'brush',s:'spray',n:'neon',e:'eraser'};
+  if(m[e.key]){setTool(m[e.key]);return;}
+  if(e.key==='c'){document.getElementById('btnClear').click();return;}
+  if(e.key==='r'){document.getElementById('btnRainbow').click();return;}
+  if(e.key==='g'){document.getElementById('btnGallery').click();return;}
+  if(e.key==='x'){togglePointerMode();return;}
+  const n=parseInt(e.key);if(n>=1&&n<=PALETTE.length)selectColorBoth(n-1);
+});
+
+// ════════════════════════════════════════════════════════════════
+// POINTER / CLICK MODE
+// ════════════════════════════════════════════════════════════════
+document.getElementById('btnPointer').addEventListener('click', togglePointerMode);
+
+function togglePointerMode() {
+  pointerMode = !pointerMode;
+  document.getElementById('btnPointer').classList.toggle('on', pointerMode);
+  const el = document.getElementById('pointerCursor');
+  if (el) el.style.display = pointerMode ? 'block' : 'none';
+  if (pointerMode) {
+    canvas.style.pointerEvents = 'none';
+    toast('🖱️ Pointer mode — point to aim, curl to click');
+  } else {
+    canvas.style.pointerEvents = video.srcObject ? 'none' : 'auto';
+    toast('✏️ Drawing mode restored');
+  }
+}
+
+function processPointerGesture(lm) {
+  if (!lm || !pointerMode) return;
+  const el = document.getElementById('pointerCursor');
+  if (!el) return;
+  const indexTip = lm[8], indexPIP = lm[6];
+  const sx = (1 - indexTip.x) * window.innerWidth;
+  const sy = indexTip.y * window.innerHeight;
+  el.style.left = sx + 'px';
+  el.style.top  = sy + 'px';
+  const indexUp = indexTip.y < indexPIP.y - 0.015;
+  const isClick = !indexUp;
+  const now = Date.now();
+  el.classList.toggle('clicking', isClick);
+  if (isClick && !pointerWasClick && now > pointerClickCooldown) {
+    pointerClickCooldown = now + 650;
+    pointerWasClick = true;
+    el.style.display = 'none';
+    const targets = document.elementsFromPoint(sx, sy);
+    el.style.display = 'block';
+    const clickable = targets.find(t =>
+      t.tagName==='BUTTON' || t.tagName==='INPUT' ||
+      t.classList.contains('cswatch') || t.classList.contains('shape-btn') ||
+      t.classList.contains('gallery-card') || t.classList.contains('heart-btn') ||
+      t.classList.contains('sig-btn') || t.classList.contains('tbtn') ||
+      t.classList.contains('close-btn') || t.id==='btnSaveWork'
+    );
+    if (clickable) { spawnClickRipple(sx, sy); clickable.click(); }
+  }
+  if (!isClick) pointerWasClick = false;
+}
+
+function spawnClickRipple(x, y) {
+  const r = document.createElement('div');
+  r.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:12px;height:12px;
+    border-radius:50%;background:rgba(255,107,255,.85);pointer-events:none;z-index:600;
+    transform:translate(-50%,-50%) scale(0);animation:rippleOut .42s ease-out forwards;`;
+  document.body.appendChild(r);
+  setTimeout(() => r.remove(), 450);
+}
+
+// ════════════════════════════════════════════════════════════════
+// STATUS
+// ════════════════════════════════════════════════════════════════
+function setStatus(state,text){statusDot.className='dot '+state;statusText.textContent=text;}
+
+// ════════════════════════════════════════════════════════════════
+// SCRIPT LOADER
+// ════════════════════════════════════════════════════════════════
+function loadScript(url,ms=12000){
+  return new Promise((res,rej)=>{
+    if(document.querySelector(`script[src="${url}"]`)){res();return;}
+    const s=document.createElement('script');s.src=url;s.crossOrigin='anonymous';
+    const t=setTimeout(()=>{s.remove();rej(new Error('timeout'));},ms);
+    s.onload=()=>{clearTimeout(t);res();};s.onerror=()=>{clearTimeout(t);s.remove();rej(new Error('failed'));};
+    document.head.appendChild(s);
+  });
+}
+async function tryUrls(urls){
+  for(const u of urls){try{await loadScript(u);return u;}catch(e){console.warn(e.message);}}
+  throw new Error('All CDN sources failed');
+}
+const MP_VER='0.4.1646424915',CU_VER='0.3.1640029074';
+const HANDS_URLS=[`https://cdn.jsdelivr.net/npm/@mediapipe/hands@${MP_VER}/hands.js`,`https://unpkg.com/@mediapipe/hands@${MP_VER}/hands.js`];
+const CAM_URLS=[`https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@${CU_VER}/camera_utils.js`,`https://unpkg.com/@mediapipe/camera_utils@${CU_VER}/camera_utils.js`,`https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js`];
+let mpBase='';
+
+// ════════════════════════════════════════════════════════════════
+// HAND RESULT PROCESSOR
+// ════════════════════════════════════════════════════════════════
+let noHandFrames=0;
+
+// ════════════════════════════════════════════════════════════════
+// WAVE-TO-ERASE DETECTION
+// Uses wrist landmark (0) horizontal movement across multiple frames.
+// A clear left-right or right-left sweep within WAVE_MAX_MS triggers erase.
+// ════════════════════════════════════════════════════════════════
+function checkWave(lm) {
+  if (!lm) { wavePositions=[]; return; }
+  const now = Date.now();
+
+  // Simplified open-hand check: just need most fingers up
+  // Use wrist(0) to middle-MCP(9) as reference for hand scale
+  const wristY = lm[0].y;
+  const palmY  = lm[9].y; // middle finger MCP
+  const handH  = Math.abs(wristY - palmY); // normalised hand height
+
+  // Count fingers that are extended (tip above MCP by at least 0.5x hand height)
+  let fingersUp = 0;
+  [[8,5],[12,9],[16,13],[20,17]].forEach(([tip,mcp])=>{
+    if (lm[tip].y < lm[mcp].y - handH*0.3) fingersUp++;
+  });
+  const isOpenish = fingersUp >= 3; // at least 3 fingers up
+
+  if (!isOpenish) {
+    // Reset on closed hand but keep history briefly
+    if (wavePositions.length > 0 && now - wavePositions[wavePositions.length-1].t > 300) {
+      wavePositions=[]; waveDir=0; waveReversals=0;
+      updateWaveBar(0);
+    }
+    return;
+  }
+
+  const wristX = 1 - lm[0].x; // mirrored
+  wavePositions.push({ x: wristX, t: now });
+  // Trim old entries
+  wavePositions = wavePositions.filter(p => now - p.t < WAVE_MAX_MS);
+
+  if (wavePositions.length < 2) return;
+
+  // Check direction change
+  const prev = wavePositions[wavePositions.length-2];
+  const curr = wavePositions[wavePositions.length-1];
+  const dx   = curr.x - prev.x;
+
+  if (Math.abs(dx) > 0.008) { // noise threshold
+    const newDir = dx > 0 ? 1 : -1;
+    if (waveDir !== 0 && newDir !== waveDir) {
+      // Check that we moved enough before reversing
+      const segStart = wavePositions[Math.max(0, wavePositions.length-8)];
+      const segDist  = Math.abs(curr.x - segStart.x);
+      if (segDist > WAVE_MIN_STEP) {
+        waveReversals++;
+      }
+    }
+    waveDir = newDir;
+  }
+
+  // Update visual progress bar (0..1 based on reversals)
+  updateWaveBar(Math.min(waveReversals / WAVE_REVERSAL, 1));
+
+  if (waveReversals >= WAVE_REVERSAL && now - lastWaveTime > WAVE_COOLDOWN) {
+    lastWaveTime  = now;
+    wavePositions = []; waveDir = 0; waveReversals = 0;
+    updateWaveBar(0);
+    triggerWaveErase();
+  }
+}
+
+
+function triggerWaveErase() {
+  // Big emoji burst in center
+  const boom = document.createElement('div');
+  boom.textContent = '👋';
+  boom.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);
+    font-size:6rem;z-index:700;pointer-events:none;
+    transition:transform .2s cubic-bezier(.34,1.56,.64,1), opacity .3s;`;
+  document.body.appendChild(boom);
+  requestAnimationFrame(()=>{ boom.style.transform='translate(-50%,-50%) scale(1)'; });
+  setTimeout(()=>{ boom.style.opacity='0'; setTimeout(()=>boom.remove(),300); }, 500);
+
+  // White flash sweep
+  const flash = document.createElement('div');
+  flash.style.cssText = `position:fixed;inset:0;z-index:600;pointer-events:none;
+    background:rgba(255,255,255,0.22);animation:waveFlash .5s ease-out forwards;`;
+  document.body.appendChild(flash);
+  setTimeout(()=>flash.remove(), 550);
+
+  // Wipe canvas progressively
+  const w=canvas.width, h=canvas.height;
+  let prog=0;
+  const sweep=setInterval(()=>{
+    prog+=0.1;
+    ctx.save();
+    ctx.globalCompositeOperation='destination-out';
+    ctx.fillStyle='rgba(0,0,0,0.5)';
+    ctx.fillRect(0,0,w,h);
+    ctx.restore();
+    if(prog>=1){
+      clearInterval(sweep);
+      ctx.clearRect(0,0,w,h);
+      drawBg();
+      strokeCount=0; scoreNum.textContent=0;
+    }
+  },18);
+
+  spawnConfetti(16);
+  toast('👋 Canvas cleared! Start fresh ✨');
+}
+
+// Visual wave progress indicator
+function updateWaveBar(pct) {
+  if (!waveBarEl) {
+    waveBarEl = document.createElement('div');
+    waveBarEl.id = 'waveBar';
+    waveBarEl.style.cssText = `position:fixed;bottom:var(--toolbar-h,72px);left:50%;
+      transform:translateX(-50%);z-index:350;
+      display:flex;align-items:center;gap:8px;
+      background:rgba(7,8,15,.88);border:1px solid rgba(255,255,255,.12);
+      border-radius:99px;padding:5px 14px;font-size:.75rem;font-weight:700;
+      opacity:0;transition:opacity .2s;pointer-events:none;`;
+    waveBarEl.innerHTML = `<span>👋</span>
+      <div style="width:80px;height:4px;background:rgba(255,255,255,.15);border-radius:2px;overflow:hidden;">
+        <div id="waveBarFill" style="height:100%;width:0%;background:linear-gradient(90deg,#6bffd4,#ff6bff);border-radius:2px;transition:width .1s;"></div>
+      </div>
+      <span id="waveBarLabel">wave to clear</span>`;
+    document.body.appendChild(waveBarEl);
+  }
+  const fill  = document.getElementById('waveBarFill');
+  const label = document.getElementById('waveBarLabel');
+  if (pct > 0.05) {
+    waveBarEl.style.opacity = '1';
+    if (fill)  fill.style.width = (pct*100)+'%';
+    if (label) label.textContent = pct >= 1 ? '🎉 clearing!' : 'keep waving…';
+  } else {
+    waveBarEl.style.opacity = '0';
+    if (fill) fill.style.width = '0%';
+  }
+}
+
+function onHandResults(results){
+  const allLM=results.multiHandLandmarks||[];
+  const allH =results.multiHandedness||[];
+  let byHand={Left:null,Right:null};
+  allLM.forEach((lm,i)=>{const l=allH[i]?.label;if(l)byHand[l]=lm;});
+  // MediaPipe labels are camera-mirrored: 'Left' = user's right
+  const lmR=byHand['Left'], lmL=byHand['Right'];
+  lastLM=[lmL,lmR];
+
+  if(!lmL&&!lmR){
+    noHandFrames++;
+    if(noHandFrames>20){hand.L.drawing=hand.R.drawing=false;hand.L.lastX=hand.L.lastY=hand.R.lastX=hand.R.lastY=null;cursorL.style.opacity=cursorR.style.opacity='0';setStatus('seek','Show your hand ✋');}
+    return;
+  }
+  noHandFrames=0;
+  setStatus('active','✋ Detected');
+  resetIdleTimer();
+
+  // Wave-to-erase: check on the primary visible hand
+  // Only when gallery and signature modal are NOT open
+  const modalOpen = sigModal.classList.contains('open') || galleryWall.classList.contains('open');
+  if (!modalOpen) {
+    checkWave(lmR || lmL);
+  }
+
+  // Pointer mode — use right hand for cursor
+  if (pointerMode) {
+    processPointerGesture(lmR || lmL);
+    return; // don't draw while in pointer mode
+  }
+
+  processOneHand(lmL,hand.L,cursorL,0);
+  processOneHand(lmR,hand.R,cursorR,1);
+
+  // Gallery hover voting — use whichever hand is visible
+  // Show a large finger cursor in gallery mode so user knows where they're pointing
+  const galleryOpen = galleryWall.classList.contains('open');
+  if (galleryOpen) {
+    const voteLm = lmR || lmL; // prefer right, fall back to left
+    if (voteLm) {
+      const hx = (1 - voteLm[8].x) * window.innerWidth;
+      const hy = voteLm[8].y * window.innerHeight;
+      // Show gallery finger cursor
+      showGalleryCursor(hx, hy, voteLm);
+      checkGalleryHover(hx, hy);
+    } else {
+      clearHoverVote();
+      hideGalleryCursor();
+    }
+  } else {
+    hideGalleryCursor();
+  }
+
+  if(shapeTrayOpen&&lmL&&lmR) processTwoHands(lmL,lmR);
+  else twoHandPrev.classList.remove('show');
+}
+
+function processOneHand(lm,h,cursorEl,idx){
+  if(!lm){h.drawing=false;h.lastX=null;h.lastY=null;cursorEl.style.opacity='0';return;}
+  const x=(1-lm[8].x)*canvas.width, y=lm[8].y*canvas.height;
+  const indexPIP=lm[6],indexTip=lm[8];
+  const middleTip=lm[12],middlePIP=lm[10];
+  const ringTip=lm[16],ringPIP=lm[14];
+  const thumbTip=lm[4];
+
+  const indexUp  = indexTip.y < indexPIP.y - 0.02;
+  const middleUp = middleTip.y < middlePIP.y - 0.02;
+  const ringDown = ringTip.y   > ringPIP.y;
+  const peace    = indexUp && middleUp && ringDown;  // ✌️ = erase
+  const point    = indexUp && !middleUp;             // ☝️ = draw
+  const active   = peace || point;                   // either gesture = finger is "active"
+  const pinchD   = Math.hypot((thumbTip.x-indexTip.x)*canvas.width,(thumbTip.y-indexTip.y)*canvas.height);
+  const pinching = pinchD < 65;
+
+  // Gesture → tool switch
+  // Peace ✌️ → eraser, anything else → restore pen
+  if (peace && tool !== 'eraser') {
+    setTool('eraser');
+  } else if (!peace && tool === 'eraser') {
+    setTool('pen');
+  }
+
+  // Pinch → cycle color (only when not erasing)
+  if (pinching && !pinchWas[idx]) {
+    pinchWas[idx] = true;
+    const now = Date.now();
+    if (now - lastPinchT[idx] < 550) {
+      cycleColor(h);
+      spawnConfetti(5);
+      pinchFlash.classList.add('show');
+      setTimeout(() => pinchFlash.classList.remove('show'), 350);
+    }
+    lastPinchT[idx] = now;
+  }
+  if (!pinching) pinchWas[idx] = false;
+
+  cursorEl.style.left = x + 'px';
+  cursorEl.style.top  = y + 'px';
+  cursorEl.style.opacity = '0.7';
+  updateCursors();
+
+  // ── SIGNATURE PAD MODE ────────────────────────────────────────────────
+  if (sigModal.classList.contains('open') && point && !pinching) {
+    // Map index fingertip to sigCanvas coordinate space
+    const rect = sigCanvas.getBoundingClientRect();
+    const fx   = (1 - lm[8].x) * window.innerWidth;
+    const fy   = lm[8].y * window.innerHeight;
+    // Only draw if finger is over the sig pad area (with generous margin)
+    const PAD = 60;
+    if (fx >= rect.left - PAD && fx <= rect.right + PAD &&
+        fy >= rect.top  - PAD && fy <= rect.bottom + PAD) {
+      const scaleX = sigCanvas.width  / rect.width;
+      const scaleY = sigCanvas.height / rect.height;
+      const sx = (fx - rect.left) * scaleX;
+      const sy = (fy - rect.top)  * scaleY;
+      const connecting = sigHandDrawing && sigHandLastX !== null;
+      sigDraw(sx, sy, connecting);
+      sigHandDrawing = true;
+      sigHandLastX   = sx;
+      sigHandLastY   = sy;
+      // Show a finger cursor on sig pad
+      cursorEl.style.left = fx + 'px';
+      cursorEl.style.top  = fy + 'px';
+    } else {
+      sigHandDrawing = false; sigHandLastX = null; sigHandLastY = null;
+    }
+    return; // don't draw on main canvas while sig modal is open
+  } else if (!sigModal.classList.contains('open')) {
+    sigHandDrawing = false; sigHandLastX = null; sigHandLastY = null;
+  }
+
+  // ── MAIN CANVAS DRAW / ERASE ──────────────────────────────────────────
+  // Gate: need an active finger gesture and no pinch
+  if (pinching || !active) { h.drawing = false; h.lastX = null; h.lastY = null; return; }
+  if (!h.drawing) { h.drawing = true; strokeCount++; scoreNum.textContent = strokeCount; updateCursors(); }
+  if (!shapeTrayOpen || !lastLM[1-idx]) { drawAt(h, x, y, h.lastX !== null); }
+  h.lastX = x; h.lastY = y;
+}
+
+// ════════════════════════════════════════════════════════════════
+// INIT MEDIAPIPE
+// ════════════════════════════════════════════════════════════════
+let handsInst=null;
+
+async function initHandTracking(){
+  setStatus('seek','Loading hand AI…');
+  try{
+    const loaded=await tryUrls(HANDS_URLS);
+    mpBase=loaded.replace('hands.js','');
+    if(typeof Hands==='undefined')throw new Error('Hands missing');
+    await tryUrls(CAM_URLS);
+    if(typeof Camera==='undefined')throw new Error('Camera missing');
+
+    handsInst=new Hands({locateFile:f=>mpBase+f});
+    handsInst.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:0.55,minTrackingConfidence:0.50});
+    handsInst.onResults(onHandResults);
+
+    const cam=new Camera(video,{
+      onFrame:async()=>{if(handsInst)try{await handsInst.send({image:video});}catch(e){}},
+      width:1280,height:720,
+    });
+    await cam.start();
+    canvas.style.pointerEvents='none';
+    setStatus('seek','Show your hand ✋');
+    toast('☝️ Point your finger to draw!');
+    resetIdleTimer();
+  }catch(err){
+    console.error(err);
+    setStatus('error','Hand AI failed — use mouse ✏️');
+    canvas.style.pointerEvents='auto';
+    toast('Mouse & touch drawing active 🖱️');
+    resetIdleTimer();
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// START
+// ════════════════════════════════════════════════════════════════
+document.getElementById('startBtn').addEventListener('click',async()=>{
+  const splash=document.getElementById('splash');
+  splash.style.opacity='0';setTimeout(()=>{if(splash.parentNode)splash.remove();},650);
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'}});
+    video.srcObject=stream;camPreview.srcObject=stream;
+    await video.play();await camPreview.play();
+    setStatus('seek','Camera on…');
+    await initHandTracking();
+  }catch(err){
+    console.error(err);
+    setStatus('error',err.name==='NotAllowedError'?'Camera denied — use mouse':'Camera error — use mouse');
+    canvas.style.pointerEvents='auto';
+    resetIdleTimer();
+  }
+});
+</script>
+</body>
+</html>
